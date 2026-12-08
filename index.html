@@ -1,1 +1,167 @@
-<!DOCTYPE html><meta charset=utf-8><title>macbulan</title>Hazırlanıyor.
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Benzer Maç Analizi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f9,#0a0f1c);--card:light-dark(#fff,#121a2e);--ink:light-dark(#0f172a,#e5e9f3);--mut:light-dark(#5b6478,#93a0bb);--line:light-dark(#e2e6ef,#24304a);--navy:#0f1f3d;--blue:#1d4ed8;--bad:light-dark(#b42318,#f97066);--good:light-dark(#1a7f37,#4ade80)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;min-height:100vh}
+header{background:var(--navy);color:#fff;padding:12px max(4vw,16px);display:flex;align-items:center;gap:12px}
+.logo{width:34px;height:34px;border-radius:50%;background:var(--blue);display:grid;place-items:center;font:700 15px "Space Grotesk"}
+header b{font:700 15px "Space Grotesk";letter-spacing:.02em}header small{display:block;color:#9fb2d9;font-size:12px}
+main{max-width:400px;margin:0 auto;padding:clamp(24px,8vh,72px) 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+h1{font:700 22px "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600;margin-bottom:12px}
+input[type=text],input[type=password],input[type=email]{font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-height:46px;width:100%}
+input:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.chk{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink);font-size:14px}
+.chk input{width:18px;height:18px;margin:0}
+button{font:600 16px Inter;border:0;border-radius:10px;min-height:46px;padding:0 18px;cursor:pointer;background:var(--blue);color:#fff;width:100%}
+button:disabled{opacity:.6;cursor:wait}
+.msg{font-size:14px;margin:12px 0 0;min-height:1.4em}.msg.bad{color:var(--bad)}.msg.good{color:var(--good)}
+.alt{margin:18px 0 0;font-size:14px;color:var(--mut);text-align:center}
+.alt a{color:var(--blue);font-weight:600;cursor:pointer}
+.tuzak{position:absolute;left:-9999px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="logo">BM</div><div><b>BENZER MAÇ ANALİZİ</b><small>Üyelere özel</small></div></header>
+<main>
+ <section class="card" id="giris" hidden>
+  <h1>Giriş yap</h1>
+  <p class="sub">Bu site yalnız üyelere açık.</p>
+  <form id="gf" autocomplete="on">
+   <label>Kullanıcı adı<input type="text" id="gk" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+   <label>Şifre<input type="password" id="gs" name="password" autocomplete="current-password" required></label>
+   <label class="chk"><input type="checkbox" id="gh" checked> Beni bu cihazda hatırla</label>
+   <button id="gb">Giriş yap</button>
+   <p class="msg" id="gm" role="status"></p>
+  </form>
+  <p class="alt">Üye değil misin? <a id="istAc" tabindex="0">Üyelik iste</a></p>
+ </section>
+ <section class="card" id="istek" hidden>
+  <h1>Üyelik iste</h1>
+  <p class="sub">İsteğin site sahibine gider. Onaylanırsa kullanıcı adın ve şifren e-postana gelir.</p>
+  <form id="if">
+   <label>Ad soyad<input type="text" id="ia" autocomplete="name" maxlength="60" required></label>
+   <label>E-posta<input type="email" id="ie" autocomplete="email" maxlength="100" required></label>
+   <input class="tuzak" type="text" id="it" tabindex="-1" autocomplete="off" aria-hidden="true">
+   <button id="ib">İsteği gönder</button>
+   <p class="msg" id="im" role="status"></p>
+  </form>
+  <p class="alt"><a id="istKapa" tabindex="0">Girişe dön</a></p>
+ </section>
+ <p class="sub" id="yuk" style="text-align:center">Açılıyor…</p>
+</main>
+<script>
+// macbulan üyelik şifrelemesi (uyelik/kripto.py ile birebir uyumlu).
+(function (w) {
+  const S = w.crypto.subtle, E = new TextEncoder();
+  const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
+  const unhex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+  const MK = {
+    b64: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)),
+    async sarmaAnahtari(sifre, tuzB64, tur) {
+      const t = await S.importKey('raw', E.encode(sifre), 'PBKDF2', false, ['deriveKey']);
+      return S.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: MK.b64(tuzB64), iterations: tur },
+        t, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    },
+    icerikAnahtari: hk => S.importKey('raw', unhex(hk), 'AES-GCM', false, ['decrypt']),
+    coz: (key, b) => S.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12)),
+    kimlik: async ad => hex(await S.digest('SHA-256', E.encode(ad.trim().toLowerCase()))),
+    async imza(hk, mesaj) {
+      const k1 = await S.importKey('raw', unhex(hk), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      const ia = await S.sign('HMAC', k1, E.encode('giris'));
+      const k2 = await S.importKey('raw', ia, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      return hex(await S.sign('HMAC', k2, E.encode(mesaj)));
+    }
+  };
+  w.MK = MK;
+})(window);
+</script>
+<script>
+(() => {
+const ARACI = 'https://script.google.com/macros/s/AKfycbwX8eT1TiV17ZNX2mXAh72A0E3ZI6zPZ3vpSN1uEU93n9dz0a1SLsN9fnIpKN2zz5-4/exec';
+const $ = id => document.getElementById(id), D = new TextDecoder();
+const al = ad => fetch(ad, {cache: 'no-store'});
+const kayitli = () => { try { return JSON.parse(localStorage.getItem('mb') || sessionStorage.getItem('mb')); } catch { return null; } };
+const unut = () => { localStorage.removeItem('mb'); sessionStorage.removeItem('mb'); };
+const araciya = govde => /^https:\/\/|^http:\/\/localhost[:/]/.test(ARACI)
+  ? fetch(ARACI, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(govde)}).then(r => r.json())
+  : Promise.reject(new Error('aracı yok'));
+const goster = id => { for (const x of ['giris', 'istek', 'yuk']) $(x).hidden = x !== id; };
+
+async function ac(s) {
+  const key = await MK.icerikAnahtari(s.k);
+  const app = D.decode(await MK.coz(key, new Uint8Array(await (await al('app.enc')).arrayBuffer())));
+  const veri = async ad => MK.coz(key, new Uint8Array(await (await al(ad + '.enc')).arrayBuffer()));
+  window.MB = {
+    kullanici: s.kullanici, admin: s.jeton ? {jeton: s.jeton} : null, araci: araciya, veri,
+    json: async ad => JSON.parse(D.decode(await veri(ad))),
+    async indir(ad, dosya, tur) {
+      const u = URL.createObjectURL(new Blob([await veri(ad)], {type: tur || 'application/octet-stream'}));
+      const a = Object.assign(document.createElement('a'), {href: u, download: dosya});
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    },
+    cikis() { unut(); location.reload(); }
+  };
+  const zaman = Date.now();
+  MK.imza(s.k, s.kullanici + '|' + zaman).then(imza => araciya({islem: 'giris', kullanici: s.kullanici, zaman, imza})).catch(() => {});
+  document.open(); document.write(app); document.close();
+}
+
+async function basla() {
+  const s = kayitli();
+  if (s && s.k) { try { await ac(s); return; } catch { unut(); } }
+  goster('giris'); $('gk').focus();
+}
+
+$('gf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const m = $('gm'), b = $('gb'), kullanici = $('gk').value.trim().toLowerCase(), sifre = $('gs').value;
+  m.className = 'msg'; m.textContent = 'Kontrol ediliyor…'; b.disabled = true;
+  try {
+    const U = await (await al('uyeler.json')).json();
+    const g = U[await MK.kimlik(kullanici)];
+    if (!g) throw 0;
+    const yuk = JSON.parse(D.decode(await MK.coz(await MK.sarmaAnahtari(sifre, g.tuz, g.tur), MK.b64(g.sarili))));
+    const s = {k: yuk.k, jeton: yuk.jeton || null, kullanici};
+    ($('gh').checked ? localStorage : sessionStorage).setItem('mb', JSON.stringify(s));
+    m.textContent = 'Açılıyor…'; await ac(s);
+  } catch {
+    m.className = 'msg bad'; m.textContent = 'Kullanıcı adı ya da şifre yanlış.'; b.disabled = false; $('gs').select();
+  }
+});
+
+$('if').addEventListener('submit', async e => {
+  e.preventDefault();
+  const m = $('im'), b = $('ib');
+  m.className = 'msg'; m.textContent = 'Gönderiliyor…'; b.disabled = true;
+  try {
+    const r = await araciya({islem: 'istek', ad: $('ia').value.trim(), eposta: $('ie').value.trim(), tuzak: $('it').value});
+    if (!r.ok) throw new Error(r.hata || 'hata');
+    m.className = 'msg good'; m.textContent = 'İsteğin iletildi. Onaylanınca şifren e-postana gelecek.';
+    $('if').reset();
+  } catch (x) {
+    m.className = 'msg bad';
+    m.textContent = x && x.message && x.message !== 'Failed to fetch' && x.message !== 'aracı yok' && x.message !== 'hata'
+      ? x.message : 'İstek şu an gönderilemedi, biraz sonra tekrar dene.';
+  }
+  b.disabled = false;
+});
+const bag = (id, f) => { $(id).addEventListener('click', f); $(id).addEventListener('keydown', e => { if (e.key === 'Enter') f(); }); };
+bag('istAc', () => { goster('istek'); $('ia').focus(); });
+bag('istKapa', () => { goster('giris'); $('gk').focus(); });
+basla();
+})();
+</script>
+</body>
+</html>
