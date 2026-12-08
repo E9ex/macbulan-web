@@ -77,11 +77,9 @@ button:disabled{opacity:.6;cursor:wait}
     icerikAnahtari: hk => S.importKey('raw', unhex(hk), 'AES-GCM', false, ['decrypt']),
     coz: (key, b) => S.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12)),
     kimlik: async ad => hex(await S.digest('SHA-256', E.encode(ad.trim().toLowerCase()))),
-    async imza(hk, mesaj) {
-      const k1 = await S.importKey('raw', unhex(hk), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-      const ia = await S.sign('HMAC', k1, E.encode('giris'));
-      const k2 = await S.importKey('raw', ia, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-      return hex(await S.sign('HMAC', k2, E.encode(mesaj)));
+    async imza(gk, mesaj) {  // gk: kişiye özel giriş anahtarı (hex)
+      const k = await S.importKey('raw', unhex(gk), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      return hex(await S.sign('HMAC', k, E.encode(mesaj)));
     }
   };
   w.MK = MK;
@@ -114,13 +112,19 @@ async function ac(s) {
     cikis() { unut(); location.reload(); }
   };
   const zaman = Date.now();
-  MK.imza(s.k, s.kullanici + '|' + zaman).then(imza => araciya({islem: 'giris', kullanici: s.kullanici, zaman, imza})).catch(() => {});
+  if (s.gk) MK.imza(s.gk, s.kullanici + '|' + zaman).then(imza => araciya({islem: 'giris', kullanici: s.kullanici, zaman, imza})).catch(() => {});
   document.open(); document.write(app); document.close();
 }
 
 async function basla() {
   const s = kayitli();
-  if (s && s.k) { try { await ac(s); return; } catch { unut(); } }
+  if (s && s.k) {
+    try { await ac(s); return; }
+    catch (x) {
+      if (x && x.name === 'OperationError') unut();   // anahtar değişmiş (üye çıkarıldı / şifre yenilendi)
+      else { $('yuk').textContent = 'Bağlantı kurulamadı. İnternetini kontrol edip sayfayı yenile.'; return; }
+    }
+  }
   goster('giris'); $('gk').focus();
 }
 
@@ -133,7 +137,7 @@ $('gf').addEventListener('submit', async e => {
     const g = U[await MK.kimlik(kullanici)];
     if (!g) throw 0;
     const yuk = JSON.parse(D.decode(await MK.coz(await MK.sarmaAnahtari(sifre, g.tuz, g.tur), MK.b64(g.sarili))));
-    const s = {k: yuk.k, jeton: yuk.jeton || null, kullanici};
+    const s = {k: yuk.k, gk: yuk.gk || null, jeton: yuk.jeton || null, kullanici};
     ($('gh').checked ? localStorage : sessionStorage).setItem('mb', JSON.stringify(s));
     m.textContent = 'Açılıyor…'; await ac(s);
   } catch {
